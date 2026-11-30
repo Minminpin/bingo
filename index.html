@@ -44,6 +44,7 @@
     <div id="msg"></div>
   </div>
 
+  <button id="saveBtn" class="main hidden">Save new photos to my phone</button>
   <button id="galleryBtn">View gallery</button>
   <button id="reset">Start over</button>
 </div>
@@ -148,6 +149,10 @@ const KEYS = {
     uploadBtn.textContent = 'Upload my card';
     msg.textContent = '';
   }
+    const fresh = Array(9).fill(null);
+  function updateSaveBtn() {
+    $('saveBtn').classList.toggle('hidden', !fresh.some(Boolean));
+  }
   async function shrink(src) {
     const img = await loadImg(src);
     const s = Math.min(1, 800 / Math.max(img.width, img.height));
@@ -172,10 +177,11 @@ const KEYS = {
       if (localStorage.getItem('bingoUploaded')) { uploadBtn.disabled = true; uploadBtn.textContent = 'Uploaded ✓'; }
     } catch (e) {}
   }
-    file.onchange = e => {
+      file.onchange = e => {
     const f = e.target.files[0];
     if (!f || current < 0) return;
     const i = current;
+    fresh[i] = (Date.now() - f.lastModified < 120000) ? f : null;
     const reader = new FileReader();
     reader.onload = async () => {
       const small = await shrink(reader.result);
@@ -184,6 +190,7 @@ const KEYS = {
       squares[i].classList.add('done');
       check();
       save();
+      updateSaveBtn();
     };
     reader.readAsDataURL(f);
   };
@@ -330,9 +337,29 @@ const KEYS = {
     $('galleryView').classList.add('hidden');
     $('gameView').classList.remove('hidden');
   };
-   $('reset').onclick = () => {
+    $('saveBtn').onclick = async () => {
+    const files = fresh.filter(Boolean);
+    if (!files.length) return;
+    try {
+      if (navigator.canShare && navigator.canShare({ files })) {
+        await navigator.share({ files });
+      } else {
+        files.forEach((f, n) => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = 'bingo-photo-' + (n + 1) + '.jpg';
+          a.click();
+        });
+      }
+      fresh.fill(null);
+      updateSaveBtn();
+    } catch (e) { }
+  };
+     $('reset').onclick = () => {
     if (confirm('Clear all photos?')) {
       try { localStorage.removeItem('bingoCard'); localStorage.removeItem('bingoUploaded'); } catch (e) {}
+      fresh.fill(null);
+      updateSaveBtn();
       build();
     }
   };
