@@ -27,6 +27,12 @@
   .card img { width: 100%; border-radius: 6px; display: block; }
   .card h3 { margin: 8px 0 2px; color: #b3261e; }
   .center { text-align: center; }
+
+  #cropView { position: fixed; inset: 0; background: #fdf8f3; z-index: 10; padding: 16px; overflow: auto; }
+  #cropFrame { width: min(90vw, 400px); aspect-ratio: 1; margin: 12px auto; overflow: hidden; position: relative; border: 3px solid #b3261e; border-radius: 6px; touch-action: none; background: #eee; }
+  #cropImg { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+  #zoom { display: block; width: min(90vw, 400px); margin: 8px auto; }
+  
 </style>
 </head>
 <body>
@@ -60,6 +66,13 @@
   <div id="gallery"></div>
 </div>
 
+<div id="cropView" class="hidden">
+  <p class="center">Drag to move, pinch or use the slider to zoom</p>
+  <div id="cropFrame"><img id="cropImg" alt=""></div>
+  <input id="zoom" type="range" min="1" max="4" step="0.01" value="1">
+  <button id="cropOk" class="main">Use photo</button>
+  <button id="cropCancel">Cancel</button>
+</div>
 <input type="file" accept="image/*" id="file" hidden>
 
 <script type="module">
@@ -177,16 +190,89 @@ const KEYS = {
       if (localStorage.getItem('bingoUploaded')) { uploadBtn.disabled = true; uploadBtn.textContent = 'Uploaded ✓'; }
     } catch (e) {}
   }
-      file.onchange = e => {
+    let cropResolve = null, cImg, F, base, z, ox, oy;
+  const pts = new Map();
+  let startDist = 0, startZ = 1;
+
+  function cropRender() {
+    const s = base * z;
+    ox = Math.min(0, Math.max(F - cImg.naturalWidth * s, ox));
+    oy = Math.min(0, Math.max(F - cImg.naturalHeight * s, oy));
+    $('cropImg').style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + s + ')';
+  }
+  function setZoom(nz) {
+    nz = Math.min(4, Math.max(1, nz));
+    const s0 = base * z, s1 = base * nz;
+    const cx = (F / 2 - ox) / s0, cy = (F / 2 - oy) / s0;
+    z = nz;
+    ox = F / 2 - cx * s1;
+    oy = F / 2 - cy * s1;
+    $('zoom').value = z;
+    cropRender();
+  }
+  async function openCrop(src) {
+    cImg = await loadImg(src);
+    const el = $('cropImg');
+    el.src = src;
+    el.style.width = cImg.naturalWidth + 'px';
+    el.style.height = cImg.naturalHeight + 'px';
+    $('cropView').classList.remove('hidden');
+    F = $('cropFrame').clientWidth;
+    base = F / Math.min(cImg.naturalWidth, cImg.naturalHeight);
+    z = 1;
+    ox = (F - cImg.naturalWidth * base) / 2;
+    oy = (F - cImg.naturalHeight * base) / 2;
+    $('zoom').value = 1;
+    cropRender();
+    return new Promise(r => { cropResolve = r; });
+  }
+  function closeCrop(result) {
+    $('cropView').classList.add('hidden');
+    pts.clear();
+    if (cropResolve) { cropResolve(result); cropResolve = null; }
+  }
+  $('cropOk').onclick = () => {
+    const s = base * z, sw = F / s;
+    const out = Math.min(1000, Math.round(sw));
+    const c = document.createElement('canvas');
+    c.width = c.height = out;
+    c.getContext('2d').drawImage(cImg, -ox / s, -oy / s, sw, sw, 0, 0, out, out);
+    closeCrop(c.toDataURL('image/jpeg', 0.85));
+  };
+  $('cropCancel').onclick = () => closeCrop(null);
+  $('zoom').oninput = e => setZoom(parseFloat(e.target.value));
+
+  const frame = $('cropFrame');
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  frame.onpointerdown = e => {
+    frame.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { startDist = dist(); startZ = z; }
+  };
+  frame.onpointermove = e => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if (pts.size === 1) { ox += dx; oy += dy; cropRender(); }
+    else if (pts.size === 2 && startDist) { setZoom(startZ * dist() / startDist); }
+  };
+  frame.onpointerup = frame.onpointercancel = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) startDist = 0;
+  };
+        file.onchange = e => {
     const f = e.target.files[0];
     if (!f || current < 0) return;
     const i = current;
-    fresh[i] = (Date.now() - f.lastModified < 120000) ? f : null;
+    const isNew = Date.now() - f.lastModified < 120000;
     const reader = new FileReader();
     reader.onload = async () => {
-      const small = await shrink(reader.result);
-      photos[i] = small;
-      squares[i].style.backgroundImage = 'url(' + small + ')';
+      const cropped = await openCrop(reader.result);
+      if (!cropped) return;
+      fresh[i] = isNew ? f : null;
+      photos[i] = cropped;
+      squares[i].style.backgroundImage = 'url(' + cropped + ')';
       squares[i].classList.add('done');
       check();
       save();
