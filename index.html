@@ -12,7 +12,7 @@
   .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .sq { aspect-ratio: 1; border: 2px solid #b3261e; border-radius: 6px; background: #fff center/cover no-repeat;
         display: flex; align-items: center; justify-content: center; text-align: center;
-        font-size: 22px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
+        font-size: 18px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
   .sq span { width: 100%; }
   .sq.done span { background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; padding: 2px; }
   .sq.win { border-color: #f2b705; box-shadow: 0 0 0 3px #f2b705; }
@@ -60,18 +60,19 @@
 
   // ✏️ PASTE YOUR FIREBASE CONFIG HERE (replace this whole block)
   const firebaseConfig = {
-    apiKey: "PASTE_HERE",
-    authDomain: "PASTE_HERE",
-    projectId: "PASTE_HERE",
-    storageBucket: "PASTE_HERE",
-    messagingSenderId: "PASTE_HERE",
-    appId: "PASTE_HERE"
-  };
+  apiKey: "AIzaSyDge-aE8UrMMwlILwVE675xveu9fr_lC-A",
+  authDomain: "bingo-3f83c.firebaseapp.com",
+  projectId: "bingo-3f83c",
+  storageBucket: "bingo-3f83c.firebasestorage.app",
+  messagingSenderId: "818518368783",
+  appId: "1:818518368783:web:a9d80d50490561fca7b97a"
+};
+
 
   // ✏️ EDIT THESE: 9 prompts
   const PROMPTS = [
-    "Ugly sweater", "Dog in a costume", "Group selfie",
-    "Mistletoe", "Christmas tree", "Hot cocoa",
+    "Buy Minnie a drink", "Photo with a ginger (not Brig)", "Rub Greyfriar Bobby's nose",
+    "Try haggis", "Christmas tree", "Hot cocoa",
     "Wrapped gift", "Matching pajamas", "A toast"
   ];
   const SHUFFLE = false;
