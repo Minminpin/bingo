@@ -161,20 +161,11 @@ const KEYS = {
     reader.readAsDataURL(f);
   };
   
-  function check() {
-    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-    squares.forEach(s => s.classList.remove('win'));
-    let wins = 0;
-    lines.forEach(l => {
-      if (l.every(k => photos[k])) { wins++; l.forEach(k => squares[k].classList.add('win')); }
-    });
+    function check() {
     const found = photos.filter(Boolean).length;
+    squares.forEach(s => s.classList.toggle('win', found === 9));
     if (found === 9) {
-      status.textContent = 'BLACKOUT! You found everything!';
-      status.className = 'win';
-      uploadBox.classList.remove('hidden');
-    } else if (wins) {
-      status.textContent = 'BINGO! ' + wins + ' line' + (wins > 1 ? 's' : '');
+      status.textContent = 'BINGO! ';
       status.className = 'win';
     } else {
       status.textContent = found + ' of 9 found';
