@@ -9,43 +9,84 @@
   h1 { text-align: center; color: #b3261e; margin: 8px 0 4px; }
   #status { text-align: center; margin-bottom: 12px; font-size: 22px; }
   #status.win { color: #1b7a3d; font-weight: bold; }
-  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .sq { aspect-ratio: 1; border: 2px solid #b3261e; border-radius: 6px; background: #fff center/cover no-repeat;
         display: flex; align-items: center; justify-content: center; text-align: center;
-        font-size: 18px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
+        font-size: 22px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
   .sq span { width: 100%; }
   .sq.done span { background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; padding: 2px; }
-  .sq.free { background: #1b7a3d; color: #fff; align-items: center; font-weight: bold; }
   .sq.win { border-color: #f2b705; box-shadow: 0 0 0 3px #f2b705; }
-  button { display: block; margin: 16px auto; padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px solid #b3261e; background: #fff; color: #b3261e; }
+  button { display: block; margin: 12px auto; padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px solid #b3261e; background: #fff; color: #b3261e; cursor: pointer; }
+  button.main { background: #b3261e; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  #uploadBox { text-align: center; margin-top: 16px; padding: 12px; border: 2px dashed #b3261e; border-radius: 8px; }
+  #uploadBox input { font-size: 16px; padding: 8px; border-radius: 6px; border: 1px solid #ccc; width: 70%; }
+  #msg { font-size: 15px; margin-top: 6px; }
+  .hidden { display: none !important; }
+  .card { background: #fff; border-radius: 8px; padding: 10px; margin-bottom: 16px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  .card img { width: 100%; border-radius: 6px; display: block; }
+  .card h3 { margin: 8px 0 2px; color: #b3261e; }
+  .center { text-align: center; }
 </style>
 </head>
 <body>
-<h1>The Edinburgh Bingo</h1>
-<div id="status">Tap a square to add a photo</div>
-<div class="board" id="board"></div>
-<button id="reset">Start over</button>
-<input type="file" accept="image/*" capture="environment" id="file" hidden>
+<h1>Holiday Photo Bingo</h1>
 
-<script>
+<div id="gameView">
+  <div id="status">Tap a square to add a photo</div>
+  <div class="board" id="board"></div>
+
+  <div id="uploadBox" class="hidden">
+    <p><strong>Card complete!</strong> Add your name and upload it to the gallery.</p>
+    <input id="nameInput" type="text" maxlength="30" placeholder="Your name">
+    <button id="uploadBtn" class="main">Upload my card</button>
+    <div id="msg"></div>
+  </div>
+
+  <button id="galleryBtn">View gallery</button>
+  <button id="reset">Start over</button>
+</div>
+
+<div id="galleryView" class="hidden">
+  <button id="backBtn">Back to my card</button>
+  <div id="gallery"></div>
+</div>
+
+<input type="file" accept="image/*" id="file" hidden>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  // ✏️ PASTE YOUR FIREBASE CONFIG HERE (replace this whole block)
+  const firebaseConfig = {
+    apiKey: "PASTE_HERE",
+    authDomain: "PASTE_HERE",
+    projectId: "PASTE_HERE",
+    storageBucket: "PASTE_HERE",
+    messagingSenderId: "PASTE_HERE",
+    appId: "PASTE_HERE"
+  };
+
   // ✏️ EDIT THESE: 9 prompts
   const PROMPTS = [
-    "Try Haggis", "Take a photo with a Ginger (Brig doesn't count)", "Rub Greyfriar Bobby's nose",
-    "Buy Minnie a Drink", "Christmas tree", "Hot cocoa",
+    "Ugly sweater", "Dog in a costume", "Group selfie",
+    "Mistletoe", "Christmas tree", "Hot cocoa",
     "Wrapped gift", "Matching pajamas", "A toast"
   ];
-  const SHUFFLE = false; // set to false to keep the same order for everyone
+  const SHUFFLE = false;
 
-  const board = document.getElementById('board');
-  const file = document.getElementById('file');
-  const status = document.getElementById('status');
-  let done, current = -1, squares = [];
+  const db = getFirestore(initializeApp(firebaseConfig));
+  const $ = id => document.getElementById(id);
+  const board = $('board'), file = $('file'), status = $('status');
+  const uploadBox = $('uploadBox'), uploadBtn = $('uploadBtn'), nameInput = $('nameInput'), msg = $('msg');
+  let list, photos, current = -1, squares = [];
 
   function build() {
     board.innerHTML = '';
-    let list = [...PROMPTS];
+    list = [...PROMPTS];
     if (SHUFFLE) list.sort(() => Math.random() - 0.5);
-    done = Array(9).fill(false);
+    photos = Array(9).fill(null);
     squares = list.map((text, i) => {
       const d = document.createElement('div');
       d.className = 'sq';
@@ -56,6 +97,10 @@
     });
     status.textContent = 'Tap a square to add a photo';
     status.className = '';
+    uploadBox.classList.add('hidden');
+    uploadBtn.disabled = false;
+    uploadBtn.textContent = 'Upload my card';
+    msg.textContent = '';
   }
 
   file.onchange = e => {
@@ -63,32 +108,116 @@
     if (!f || current < 0) return;
     const reader = new FileReader();
     reader.onload = () => {
+      photos[current] = reader.result;
       squares[current].style.backgroundImage = 'url(' + reader.result + ')';
       squares[current].classList.add('done');
-      done[current] = true;
       check();
     };
     reader.readAsDataURL(f);
   };
 
   function check() {
-    const lines = [
-      [0,1,2], [3,4,5], [6,7,8], // rows
-      [0,3,6], [1,4,7], [2,5,8], // columns
-      [0,4,8], [2,4,6]           // diagonals
-    ];
+    const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
     squares.forEach(s => s.classList.remove('win'));
     let wins = 0;
     lines.forEach(l => {
-      if (l.every(k => done[k])) { wins++; l.forEach(k => squares[k].classList.add('win')); }
+      if (l.every(k => photos[k])) { wins++; l.forEach(k => squares[k].classList.add('win')); }
     });
-    const found = done.filter(Boolean).length;
-    if (found === 9) { status.textContent = '🎉 BLACKOUT! You found everything!'; status.className = 'win'; }
-    else if (wins) { status.textContent = '🎄 BINGO! ' + wins + ' line' + (wins > 1 ? 's' : ''); status.className = 'win'; }
-    else { status.textContent = found + ' of 9 found'; status.className = ''; }
+    const found = photos.filter(Boolean).length;
+    if (found === 9) {
+      status.textContent = '🎉 BLACKOUT! You found everything!';
+      status.className = 'win';
+      uploadBox.classList.remove('hidden');
+    } else if (wins) {
+      status.textContent = '🎄 BINGO! ' + wins + ' line' + (wins > 1 ? 's' : '');
+      status.className = 'win';
+    } else {
+      status.textContent = found + ' of 9 found';
+      status.className = '';
+    }
   }
 
-  document.getElementById('reset').onclick = () => { if (confirm('Clear all photos?')) build(); };
+  function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+  }
+
+  async function makeCardImage() {
+    const cell = 240, gap = 6, size = cell * 3 + gap * 4;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const x = c.getContext('2d');
+    x.fillStyle = '#b3261e';
+    x.fillRect(0, 0, size, size);
+    for (let i = 0; i < 9; i++) {
+      const img = await loadImg(photos[i]);
+      const s = Math.min(img.width, img.height);
+      const px = gap + (i % 3) * (cell + gap), py = gap + Math.floor(i / 3) * (cell + gap);
+      x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, px, py, cell, cell);
+      x.fillStyle = 'rgba(0,0,0,.55)';
+      x.fillRect(px, py + cell - 36, cell, 36);
+      x.fillStyle = '#fff';
+      x.font = 'bold 18px system-ui, sans-serif';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText(list[i], px + cell / 2, py + cell - 18, cell - 10);
+    }
+    let q = 0.7, url = c.toDataURL('image/jpeg', q);
+    while (url.length > 900000 && q > 0.2) { q -= 0.1; url = c.toDataURL('image/jpeg', q); }
+    return url;
+  }
+
+  nameInput.oninput = () => { msg.textContent = ''; };
+
+  uploadBtn.onclick = async () => {
+    const name = nameInput.value.trim();
+    if (!name) { msg.textContent = 'Add your name first'; return; }
+    uploadBtn.disabled = true;
+    msg.textContent = 'Uploading...';
+    try {
+      const image = await makeCardImage();
+      await addDoc(collection(db, 'cards'), { name, image, createdAt: serverTimestamp() });
+      uploadBtn.textContent = 'Uploaded ✓';
+      msg.textContent = 'Done! Tap View gallery to see it.';
+    } catch (e) {
+      console.error(e);
+      msg.textContent = 'Upload failed. Check your connection and try again.';
+      uploadBtn.disabled = false;
+    }
+  };
+
+  async function showGallery() {
+    $('gameView').classList.add('hidden');
+    $('galleryView').classList.remove('hidden');
+    const gallery = $('gallery');
+    gallery.innerHTML = '<p class="center">Loading...</p>';
+    try {
+      const snap = await getDocs(query(collection(db, 'cards'), orderBy('createdAt', 'desc')));
+      if (snap.empty) { gallery.innerHTML = '<p class="center">No cards yet. Be the first!</p>'; return; }
+      gallery.innerHTML = '';
+      snap.forEach(doc => {
+        const { name, image } = doc.data();
+        const card = document.createElement('div');
+        card.className = 'card';
+        const img = document.createElement('img');
+        img.src = image;
+        img.alt = name + "'s bingo card";
+        const h = document.createElement('h3');
+        h.textContent = name + "'s card";
+        card.append(img, h);
+        gallery.appendChild(card);
+      });
+    } catch (e) {
+      console.error(e);
+      gallery.innerHTML = "<p class='center'>Couldn't load the gallery. Try again in a moment.</p>";
+    }
+  }
+
+  $('galleryBtn').onclick = showGallery;
+  $('backBtn').onclick = () => {
+    $('galleryView').classList.add('hidden');
+    $('gameView').classList.remove('hidden');
+  };
+  $('reset').onclick = () => { if (confirm('Clear all photos?')) build(); };
   build();
 </script>
 </body>
