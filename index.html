@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photo Scavenger Bingo</title>
+#galleryLock input { font-size: 16px; padding: 8px; border-radius: 6px; border: 1px solid #ccc; width: 70%; }
+#galleryPwMsg { font-size: 15px; margin-top: 6px; }
 <style>
   body { font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #fdf8f3; color: #222; }
   h1 { text-align: center; color: #b3261e; margin: 8px 0 4px; }
@@ -30,11 +32,17 @@
 </style>
 </head>
 <body>
-<h1>Holiday Photo Bingo</h1>
+<h1>Minnie's Photo Bingo</h1>
 
 <div id="gameView">
   <div id="status">Tap a square to add a photo</div>
   <div class="board" id="board"></div>
+  <div id="galleryLock" class="center hidden">
+    <p>Enter the gallery password to see everyone's cards.</p>
+    <input id="galleryPw" type="password" placeholder="Gallery password" autocomplete="off">
+    <button id="galleryPwBtn" class="main">Enter</button>
+    <div id="galleryPwMsg"></div>
+  </div>
 
   <div id="uploadBox" class="hidden">
     <p><strong>Card complete!</strong> Add your name and upload it to the gallery.</p>
@@ -58,8 +66,7 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getFirestore, collection, addDoc, getDocs, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-  // ✏️ PASTE YOUR FIREBASE CONFIG HERE (replace this whole block)
-  const firebaseConfig = {
+const firebaseConfig = {
   apiKey: "AIzaSyDge-aE8UrMMwlILwVE675xveu9fr_lC-A",
   authDomain: "bingo-3f83c.firebaseapp.com",
   projectId: "bingo-3f83c",
@@ -69,7 +76,17 @@
 };
 
 
-  // ✏️ EDIT THESE: 9 prompts
+
+
+  // ✏️ PASTE YOUR KEYS FROM THE GENERATOR HERE (replace this whole block)
+const KEYS = {
+  pub: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz1aUBDqmBGjMyybdgPM1ZjJ7QkhSzRyRPbdTaBtSq5Q7Cpv6jYc4deZZlm/G85y36hLI6jJJ0B3P8giba8zoJ1T1jU8zkL+iwBBy/iBLmUnGrv/at10YUbk88aZbErxOE5uvoqAUjq6OHlpW/aMGgbsECieXOsPgTY6DQq8Fi2acShk93gE5eDMigfW84WT6Tv+eHh06G1/I1Ya4oC2nRyUCVTSMR2j16mzIjqNn2ESyX9DcNVzoG99lJGI2V9y+0xTDl5G5/x68uUiMON+IxtRNZnZU9SjLPWLFORbNYewLWI1ASw6zmmNwK1E7Mj1i2bbyvoYlq+B2+/5jvH+cDQIDAQAB",
+  salt: "5r9uqDsBI+V/Z7gC2jFikA==",
+  iv: "lVjPIESsvX5/hB5R",
+  priv: "Lp1dXLxs8IBUsE/JjUIjEHn5iqdxWKYA6YmrN+4eLqLMoE4FmluDejLAYT5edqKdjm+G7GAGjN7oa1VejMFpdLSHPPCHSTI66Xke/5JU6zprHyKpsd1K+PrI9Vs4RVcrOXXPm4k+O/+KDaae9Ofh9IIjrmTxsric7Ql+f81SBajWUcZo8nVpwq8VBzZzprioHSqGqLqSS05QuAJdErHGxjSZTTB6HgSwVsf/7WmShHAgou4n1Av5dV/cg8BuuTSK0fJETQOe3eF5MBnkRCzOSCDaJDQVfIHqLy6rGHrZ4jfALP7tFyH8JiE+2W+qSQKk9zbcpULoNQEf3hipKG0Ib2Yry/StMuzVW6Q+FnNNyedNeYA1DuqFmRnt1qWwjhhQKTAYJ46aKYp0tvWR3mKrI1hdeCRYceLS54fM343HFGAidKKqY/BjWp++tUMmrjFHPOxT1YW1+5bJssu2jWrfz0hnItOw6YPp2qYf30Dro81md4ELR7srQB2QCk3QKzHIilTIfz3/zqwB8CW75z7msPTi7sKK3vRzH8jeeZSo5DfL7mW2cyuTozwWZYdxKGN7+qOzthQ2Te5AyJKNdatzc67RMfBX2VR49yAHuHP/0BeLcV6W3SpU/+OdvKsEpcvKE9vK7Z1PSO6LaOi0NwrQJ80sGnFZ0gP/QjlfHvtDhLNlxA6deH+wQP6nKRFRRmnwAaN8KFYFwha+l9kp+mQjPf/+5cYzsdoOEHDF70ojYuATpBqlyIVsWo3+Pd0MH35jJiUFLEoB1Rny+r0EHdjBZ6b/sap9M87wXcrmD/nKeE8/t+kcGtKh6rG81gJo9wIedXZtypA9uHX1hzK9WK0377ade8cH/XDJUyS5MChGsXuA6cn9CRXRfxPtLWeaEkm2vowx7Io5BNaXSASBdofoiFLMxIBnyYj3Dh7sBUC2bJwZwTVmHzvWTgyvrXwZAb8cg8WXu93PdQVwc0WFM2RgfvIwjYeHHV5JB4wi4OkiGn+fseJmxQydSMmzp3eSPAQwRX+2SQHEhBRKGvn2AEaXUbbm73PlcCo+oTIvNJHOyHay7PHJTFc/N29RIcz8j0JNCDjhNB/D89Qxs+SQUXDUCUtqBXWqgA/fwLDrpHfIcCqmUvID5HUTJQgnH9kkLUDTYwbJD2mH5+WYo+YfjQiieWktodMBDbIg+PUzu21tIQ1MS3mO72aHvYpLX0H5zoEIuT4L8lnsm/2npsXXZ9bgIMiJSdSwfGMvGTZ1L2xbUS4PAAYGq4mnMUegAQuoz5Li7D+6op9uh+SrjRlx8/AbK4naSeH8t+RkijcVWioae0iRXNU293DDV13tg/d6HpwP13jJ+mHePq/vWHWsQHbMZFT5JrnrlDtVkNSz4Yiul7Ne/NqGK0l1RtwnOeTUdI5Wxf4lQ1nVsojOCeBPMVIjfqEcT8wPuaM1IXND643m6GrEBAfGO+kWeAHbrEDM5TUc8B3Pif4vhgE0Cb5RCspOx/jjvfzvTh73P2f8j2CfqSQ2n144XEgAiAQo4tL2rdpkme/aLCOXag79q/Uon3a3zx6RXBkiQGENcs4XkdTPJth6OpLIdp/egpfwonZEOkIZbIaDqOp4yevC6rdKiJvJHO5SdE1IjJbNBURlIwC6bHA="
+};
+  
+   // ✏️ EDIT THESE: 9 prompts
   const PROMPTS = [
     "Buy Minnie a drink", "Photo with a ginger (not Brig)", "Rub Greyfriar Bobby's nose",
     "Try haggis", "Christmas tree", "Hot cocoa",
@@ -78,10 +95,39 @@
   const SHUFFLE = false;
 
   const db = getFirestore(initializeApp(firebaseConfig));
+  const cardsCol = collection(db, 'cards');
   const $ = id => document.getElementById(id);
   const board = $('board'), file = $('file'), status = $('status');
   const uploadBox = $('uploadBox'), uploadBtn = $('uploadBtn'), nameInput = $('nameInput'), msg = $('msg');
   let list, photos, current = -1, squares = [];
+
+  const te = new TextEncoder(), td = new TextDecoder();
+  const b64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let pubKey = null, privKey = null;
+
+  async function getPubKey() {
+    if (!pubKey) pubKey = await crypto.subtle.importKey('spki', unb64(KEYS.pub), { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
+    return pubKey;
+  }
+  async function aesEncrypt(key, bytes) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+    const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12);
+    return b64(out);
+  }
+  async function aesDecrypt(key, s) {
+    const b = unb64(s);
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12));
+  }
+  async function unlockKey(pw) {
+    pw = (pw || '').trim().toLowerCase();
+    const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(KEYS.salt), iterations: 300000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    const pkcs8 = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(KEYS.iv) }, k, unb64(KEYS.priv));
+    privKey = await crypto.subtle.importKey('pkcs8', pkcs8, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+    try { localStorage.setItem('bingoPw', pw); } catch (e) {}
+  }
 
   function build() {
     board.innerHTML = '';
@@ -141,8 +187,9 @@
   function loadImg(src) {
     return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
   }
+  const toBlob = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
 
-  async function makeCardImage() {
+  async function makeCardBlob() {
     const cell = 240, gap = 6, size = cell * 3 + gap * 4;
     const c = document.createElement('canvas');
     c.width = c.height = size;
@@ -162,9 +209,9 @@
       x.textBaseline = 'middle';
       x.fillText(list[i], px + cell / 2, py + cell - 18, cell - 10);
     }
-    let q = 0.7, url = c.toDataURL('image/jpeg', q);
-    while (url.length > 900000 && q > 0.2) { q -= 0.1; url = c.toDataURL('image/jpeg', q); }
-    return url;
+    let q = 0.8, blob = await toBlob(c, q);
+    while (blob.size > 600000 && q > 0.2) { q -= 0.1; blob = await toBlob(c, q); }
+    return blob;
   }
 
   nameInput.oninput = () => { msg.textContent = ''; };
@@ -175,8 +222,16 @@
     uploadBtn.disabled = true;
     msg.textContent = 'Uploading...';
     try {
-      const image = await makeCardImage();
-      await addDoc(collection(db, 'cards'), { name, image, createdAt: serverTimestamp() });
+      const bytes = new Uint8Array(await (await makeCardBlob()).arrayBuffer());
+      const cardKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
+      const rawKey = await crypto.subtle.exportKey('raw', cardKey);
+      const wrapped = b64(await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, await getPubKey(), rawKey));
+      await addDoc(cardsCol, {
+        name: await aesEncrypt(cardKey, te.encode(name)),
+        data: await aesEncrypt(cardKey, bytes),
+        key: wrapped,
+        createdAt: serverTimestamp()
+      });
       uploadBtn.textContent = 'Uploaded ✓';
       msg.textContent = 'Done! Tap View gallery to see it.';
     } catch (e) {
@@ -186,40 +241,81 @@
     }
   };
 
-  async function showGallery() {
-    $('gameView').classList.add('hidden');
-    $('galleryView').classList.remove('hidden');
+  async function loadGallery() {
     const gallery = $('gallery');
     gallery.innerHTML = '<p class="center">Loading...</p>';
     try {
-      const snap = await getDocs(query(collection(db, 'cards'), orderBy('createdAt', 'desc')));
-      if (snap.empty) { gallery.innerHTML = '<p class="center">No cards yet. Be the first!</p>'; return; }
+      const snap = await getDocs(query(cardsCol, orderBy('createdAt', 'desc')));
       gallery.innerHTML = '';
-      snap.forEach(doc => {
-        const { name, image } = doc.data();
-        const card = document.createElement('div');
-        card.className = 'card';
-        const img = document.createElement('img');
-        img.src = image;
-        img.alt = name + "'s bingo card";
-        const h = document.createElement('h3');
-        h.textContent = name + "'s card";
-        card.append(img, h);
-        gallery.appendChild(card);
-      });
+      let shown = 0;
+      for (const doc of snap.docs) {
+        try {
+          const d = doc.data();
+          const raw = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, privKey, unb64(d.key));
+          const ck = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+          const name = td.decode(await aesDecrypt(ck, d.name));
+          const imgBytes = await aesDecrypt(ck, d.data);
+          const card = document.createElement('div');
+          card.className = 'card';
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(new Blob([imgBytes], { type: 'image/jpeg' }));
+          img.alt = name + "'s bingo card";
+          const h = document.createElement('h3');
+          h.textContent = name + "'s card";
+          card.append(img, h);
+          gallery.appendChild(card);
+          shown++;
+        } catch (e) { }
+      }
+      if (!shown) gallery.innerHTML = '<p class="center">No cards yet. Be the first!</p>';
     } catch (e) {
       console.error(e);
       gallery.innerHTML = "<p class='center'>Couldn't load the gallery. Try again in a moment.</p>";
     }
   }
 
-  $('galleryBtn').onclick = showGallery;
+  async function tryUnlock() {
+    const pw = $('galleryPw').value;
+    if (!pw.trim()) { $('galleryPwMsg').textContent = 'Enter the password first'; return; }
+    $('galleryPwMsg').textContent = 'Checking...';
+    $('galleryPwBtn').disabled = true;
+    try {
+      await unlockKey(pw);
+      $('galleryPwMsg').textContent = '';
+      $('galleryLock').classList.add('hidden');
+      loadGallery();
+    } catch (e) {
+      $('galleryPwMsg').textContent = 'Wrong password. Try again.';
+    }
+    $('galleryPwBtn').disabled = false;
+  }
+
+  $('galleryBtn').onclick = () => {
+    $('gameView').classList.add('hidden');
+    $('galleryView').classList.remove('hidden');
+    if (privKey) {
+      $('galleryLock').classList.add('hidden');
+      loadGallery();
+    } else {
+      $('gallery').innerHTML = '';
+      $('galleryLock').classList.remove('hidden');
+    }
+  };
+  $('galleryPwBtn').onclick = tryUnlock;
+  $('galleryPw').onkeydown = e => { if (e.key === 'Enter') tryUnlock(); };
+  $('galleryPw').oninput = () => { $('galleryPwMsg').textContent = ''; };
+
   $('backBtn').onclick = () => {
     $('galleryView').classList.add('hidden');
     $('gameView').classList.remove('hidden');
   };
   $('reset').onclick = () => { if (confirm('Clear all photos?')) build(); };
+
   build();
+  try {
+    const saved = localStorage.getItem('bingoPw');
+    if (saved) unlockKey(saved).catch(() => { try { localStorage.removeItem('bingoPw'); } catch (e) {} });
+  } catch (e) {}
 </script>
 </body>
 </html>
