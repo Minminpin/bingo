@@ -14,7 +14,7 @@
         display: flex; align-items: center; justify-content: center; text-align: center;
         font-size: 18px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
   .sq span { width: 100%; }
-  .sq.done span { background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; padding: 2px; }
+  .sq.done span { display: none; }
   .sq.win { border-color: #f2b705; box-shadow: 0 0 0 3px #f2b705; }
   button { display: block; margin: 12px auto; padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px solid #b3261e; background: #fff; color: #b3261e; cursor: pointer; }
   button.main { background: #b3261e; color: #fff; }
@@ -161,7 +161,6 @@ const KEYS = {
     reader.readAsDataURL(f);
   };
   
-  }
   function check() {
     const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
     squares.forEach(s => s.classList.remove('win'));
@@ -175,7 +174,7 @@ const KEYS = {
       status.className = 'win';
       uploadBox.classList.remove('hidden');
     } else if (wins) {
-      status.textContent = 'BINGO!' + wins + ' line' + (wins > 1 ? 's' : '');
+      status.textContent = 'BINGO! ' + wins + ' line' + (wins > 1 ? 's' : '');
       status.className = 'win';
     } else {
       status.textContent = found + ' of 9 found';
@@ -196,18 +195,21 @@ const KEYS = {
     const x = c.getContext('2d');
     x.fillStyle = '#b3261e';
     x.fillRect(0, 0, size, size);
-    for (let i = 0; i < 9; i++) {
-      const img = await loadImg(photos[i]);
-      const s = Math.min(img.width, img.height);
+        for (let i = 0; i < 9; i++) {
       const px = gap + (i % 3) * (cell + gap), py = gap + Math.floor(i / 3) * (cell + gap);
-      x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, px, py, cell, cell);
-      x.fillStyle = 'rgba(0,0,0,.55)';
-      x.fillRect(px, py + cell - 36, cell, 36);
-      x.fillStyle = '#fff';
-      x.font = 'bold 18px system-ui, sans-serif';
-      x.textAlign = 'center';
-      x.textBaseline = 'middle';
-      x.fillText(list[i], px + cell / 2, py + cell - 18, cell - 10);
+      if (photos[i]) {
+        const img = await loadImg(photos[i]);
+        const s = Math.min(img.width, img.height);
+        x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, px, py, cell, cell);
+      } else {
+        x.fillStyle = '#ffffff';
+        x.fillRect(px, py, cell, cell);
+        x.fillStyle = '#b3261e';
+        x.font = 'bold 22px system-ui, sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText(list[i], px + cell / 2, py + cell / 2, cell - 16);
+      }
     }
     let q = 0.8, blob = await toBlob(c, q);
     while (blob.size > 600000 && q > 0.2) { q -= 0.1; blob = await toBlob(c, q); }
