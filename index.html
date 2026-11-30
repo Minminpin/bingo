@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photo Scavenger Bingo</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; background: #fdf8f3; color: #222; }
+  h1 { text-align: center; color: #b3261e; margin: 8px 0 4px; }
+  #status { text-align: center; margin-bottom: 12px; font-size: 22px; }
+  #status.win { color: #1b7a3d; font-weight: bold; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sq { aspect-ratio: 1; border: 2px solid #b3261e; border-radius: 8px; background: #fff center/cover no-repeat;
+        display: flex; align-items: center; justify-content: center; text-align: center;
+        font-size: 22px; font-weight: bold; padding: 8px; cursor: pointer; overflow: hidden; }
+  .sq span { width: 100%; }
+  .sq.done span { background: rgba(0,0,0,.55); color: #fff; border-radius: 4px; padding: 2px; }
+  .sq.free { background: #1b7a3d; color: #fff; align-items: center; font-weight: bold; }
+  .sq.win { border-color: #f2b705; box-shadow: 0 0 0 3px #f2b705; }
+  button { display: block; margin: 16px auto; padding: 10px 20px; font-size: 16px; border-radius: 8px; border: 1px solid #b3261e; background: #fff; color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>The Edinburgh Bingo</h1>
+<div id="status">Tap a square to add a photo</div>
+<div class="board" id="board"></div>
+<button id="reset">Start over</button>
+<input type="file" accept="image/*" capture="environment" id="file" hidden>
+
+<script>
+  // ✏️ EDIT THESE: 9 prompts
+  const PROMPTS = [
+    "Try Haggis", "Take a photo with a Ginger (Brig doesn't count)", "Rub Greyfriar Bobby's nose",
+    "Buy Minnie a Drink", "Christmas tree", "Hot cocoa",
+    "Wrapped gift", "Matching pajamas", "A toast"
+  ];
+  const SHUFFLE = false; // set to false to keep the same order for everyone
+
+  const board = document.getElementById('board');
+  const file = document.getElementById('file');
+  const status = document.getElementById('status');
+  let done, current = -1, squares = [];
+
+  function build() {
+    board.innerHTML = '';
+    let list = [...PROMPTS];
+    if (SHUFFLE) list.sort(() => Math.random() - 0.5);
+    done = Array(9).fill(false);
+    squares = list.map((text, i) => {
+      const d = document.createElement('div');
+      d.className = 'sq';
+      d.innerHTML = '<span>' + text + '</span>';
+      d.onclick = () => { current = i; file.value = ''; file.click(); };
+      board.appendChild(d);
+      return d;
+    });
+    status.textContent = 'Tap a square to add a photo';
+    status.className = '';
+  }
+
+  file.onchange = e => {
+    const f = e.target.files[0];
+    if (!f || current < 0) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      squares[current].style.backgroundImage = 'url(' + reader.result + ')';
+      squares[current].classList.add('done');
+      done[current] = true;
+      check();
+    };
+    reader.readAsDataURL(f);
+  };
+
+  function check() {
+    const lines = [
+      [0,1,2], [3,4,5], [6,7,8], // rows
+      [0,3,6], [1,4,7], [2,5,8], // columns
+      [0,4,8], [2,4,6]           // diagonals
+    ];
+    squares.forEach(s => s.classList.remove('win'));
+    let wins = 0;
+    lines.forEach(l => {
+      if (l.every(k => done[k])) { wins++; l.forEach(k => squares[k].classList.add('win')); }
+    });
+    const found = done.filter(Boolean).length;
+    if (found === 9) { status.textContent = '🎉 BLACKOUT! You found everything!'; status.className = 'win'; }
+    else if (wins) { status.textContent = '🎄 BINGO! ' + wins + ' line' + (wins > 1 ? 's' : ''); status.className = 'win'; }
+    else { status.textContent = found + ' of 9 found'; status.className = ''; }
+  }
+
+  document.getElementById('reset').onclick = () => { if (confirm('Clear all photos?')) build(); };
+  build();
+</script>
+</body>
+</html>
