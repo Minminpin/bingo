@@ -43,7 +43,7 @@
   </div>
 
   <div id="uploadBox" class="hidden">
-    <p><strong>Card complete!</strong> Add your name and upload it to the gallery.</p>
+        <p>Add your name and upload your card to the gallery.</p>
     <input id="nameInput" type="text" maxlength="30" placeholder="Your name">
     <button id="uploadBtn" class="main">Upload my card</button>
     <div id="msg"></div>
@@ -160,7 +160,8 @@ const KEYS = {
     };
     reader.readAsDataURL(f);
   };
-
+  
+  }
   function check() {
     const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
     squares.forEach(s => s.classList.remove('win'));
@@ -170,16 +171,17 @@ const KEYS = {
     });
     const found = photos.filter(Boolean).length;
     if (found === 9) {
-      status.textContent = '🎉 BLACKOUT! You found everything!';
+      status.textContent = 'BLACKOUT! You found everything!';
       status.className = 'win';
       uploadBox.classList.remove('hidden');
     } else if (wins) {
-      status.textContent = '🎄 BINGO! ' + wins + ' line' + (wins > 1 ? 's' : '');
+      status.textContent = 'BINGO!' + wins + ' line' + (wins > 1 ? 's' : '');
       status.className = 'win';
     } else {
       status.textContent = found + ' of 9 found';
       status.className = '';
     }
+    uploadBox.classList.toggle('hidden', found === 0);
   }
 
   function loadImg(src) {
